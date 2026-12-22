@@ -60,18 +60,18 @@ function normalizePost(data) {
     tool: data.tool_name || '',
     cwd: data.cwd || process.cwd(),
     agent: data.agent_id ? `subagente:${data.agent_type || '?'}` : 'principal',
-    // tool_output vem como string ou como objeto (`{stdout, stderr}`).
-    output: data.tool_output,
+    // tool_response vem como string ou como objeto (`{stdout, stderr}`).
+    output: data.tool_response,
   };
 }
 
-// `updatedOutput` substitui o texto que o modelo vê. O arquivo real e o
+// `updatedToolOutput` substitui o texto que o modelo vê. O arquivo real e o
 // terminal do usuário não são tocados — só o contexto do agente.
 function renderPost(clean, unique) {
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PostToolUse',
-      updatedOutput: clean,
+      updatedToolOutput: clean,
       systemMessage:
         `wardenv redacted ${unique.length} secret(s) from this output: ${unique.join(', ')}. ` +
         'Values were replaced with «wardenv:NAME». Use the variable name in code; ' +
