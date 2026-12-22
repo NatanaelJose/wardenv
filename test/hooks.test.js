@@ -36,7 +36,7 @@ function runHook(payload) {
 
 function runPost(cwd, output) {
   const out = execFileSync(process.execPath, [POST], {
-    input: JSON.stringify({ cwd, tool_name: 'Bash', tool_output: output }),
+    input: JSON.stringify({ cwd, tool_name: 'Bash', tool_response: output }),
     encoding: 'utf8',
   });
   return out.trim() ? JSON.parse(out).hookSpecificOutput : null;
@@ -171,15 +171,15 @@ test('atrito: MultiEdit sem segredo continua passando', () => {
 // ------------------------------------------ saída estruturada (#4)
 
 test('PostToolUse: objeto {stdout} é redigido sem virar blob JSON', () => {
-  // Antes, tool_output não-string era serializado com JSON.stringify e o JSON
-  // voltava como updatedOutput — trocando a saída estruturada por um blob,
+  // Antes, tool_response não-string era serializado com JSON.stringify e o JSON
+  // voltava como updatedToolOutput — trocando a saída estruturada por um blob,
   // e só quando havia redação, o que tornava o efeito invisível.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wardenv-post-'));
   const secret = 'abcdefghijklmnopqrstuvwxyz012345';
   fs.writeFileSync(path.join(dir, '.env'), `API_TOKEN=${secret}\n`);
 
   const res = runPost(dir, { stdout: `token=${secret}`, stderr: '', exitCode: 0 });
-  const updated = res.updatedOutput;
+  const updated = res.updatedToolOutput;
   assert.equal(typeof updated, 'object', 'a forma do objeto deveria ser preservada');
   assert.equal(updated.exitCode, 0, 'campos não-texto passam intactos');
   assert.ok(!JSON.stringify(updated).includes(secret), 'o valor deveria ter sumido');
@@ -193,8 +193,8 @@ test('PostToolUse: output acima de 400 mil caracteres continua sendo redigido', 
 
   const res = runPost(dir, `${'x'.repeat(400_001)} token=${secret}`);
   assert.ok(res, 'hook deveria responder quando encontra segredo no output grande');
-  assert.doesNotMatch(res.updatedOutput, new RegExp(secret));
-  assert.match(res.updatedOutput, /«wardenv:API_TOKEN»/);
+  assert.doesNotMatch(res.updatedToolOutput, new RegExp(secret));
+  assert.match(res.updatedToolOutput, /«wardenv:API_TOKEN»/);
 });
 
 test('PostToolUse: objeto profundamente aninhado é redigido sem perder a forma', () => {
@@ -208,11 +208,11 @@ test('PostToolUse: objeto profundamente aninhado é redigido sem perder a forma'
   leaf.message = `token=${secret}`;
 
   const res = runPost(dir, output);
-  let updatedLeaf = res.updatedOutput;
+  let updatedLeaf = res.updatedToolOutput;
   for (let i = 1; i <= 10; i++) updatedLeaf = updatedLeaf.child;
   assert.equal(updatedLeaf.level, 10, 'estrutura profunda deveria sobreviver');
   assert.match(updatedLeaf.message, /«wardenv:API_TOKEN»/);
-  assert.doesNotMatch(JSON.stringify(res.updatedOutput), new RegExp(secret));
+  assert.doesNotMatch(JSON.stringify(res.updatedToolOutput), new RegExp(secret));
 });
 
 test('PostToolUse: comando na raiz encontra segredo em .env de subprojeto', () => {
@@ -224,8 +224,8 @@ test('PostToolUse: comando na raiz encontra segredo em .env de subprojeto', () =
 
   const res = runPost(root, `server said token=${secret}`);
   assert.ok(res, 'hook deveria indexar o .env do subprojeto');
-  assert.match(res.updatedOutput, /«wardenv:WEB_TOKEN»/);
-  assert.doesNotMatch(res.updatedOutput, new RegExp(secret));
+  assert.match(res.updatedToolOutput, /«wardenv:WEB_TOKEN»/);
+  assert.doesNotMatch(res.updatedToolOutput, new RegExp(secret));
 });
 
 // --------------------------------------------- envio pela rede (curl)
